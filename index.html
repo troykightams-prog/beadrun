@@ -21,7 +21,7 @@
 html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;-webkit-text-size-adjust:100%;margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 h1,h2,h3,.big,.disp{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
 button,select,input{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:600;cursor:pointer}
+button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:600;cursor:pointer}
 button.go{background:var(--hot);border-color:var(--hot);color:#1a0d02}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--arc);outline-offset:2px}
 select{min-height:44px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
@@ -42,6 +42,7 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;margin:0}
 </style></head><body>
 <canvas id="gl" style="position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none"></canvas>
 <canvas id="hand" style="position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none"></canvas>
+<div id="vig" style="position:fixed;inset:0;pointer-events:none;display:none;background:radial-gradient(ellipse 85% 75% at 50% 48%,transparent 55%,rgba(0,0,0,.6) 100%)"></div>
 <div id="lens" style="position:fixed;inset:0;pointer-events:none;background:#1e7a3c;mix-blend-mode:multiply;opacity:0;transition:opacity .08s"></div>
 
 <style>
@@ -61,7 +62,9 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;margin:0}
     <p class="muted" id="modeNote"></p></div>
   <div class="card"><h3>Control</h3>
     <div class="seg" id="segCtl"><button data-v="thumb">Thumb</button><button data-v="tilt">Tilt</button><button data-v="camera">Camera + pen</button></div>
-    <p class="muted" id="ctlNote"></p></div>
+    <p class="muted" id="ctlNote"></p>
+    <p class="lab">Game speed</p><div class="seg" id="segSpeed"></div>
+    <p class="muted">Real MIG travel is slow, about 5 mm a second. 2× lets a steady, natural motion lay a proper bead. Camera + pen always runs in real time.</p></div>
   <div class="card"><h3>The job</h3>
     <p class="lab">Metal</p><div class="seg" id="segMetal"></div>
     <p class="lab">Thickness</p><select id="selThick" aria-label="Thickness"></select>
@@ -124,7 +127,7 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;margin:0}
 <style>
 #weld{pointer-events:none;touch-action:none}
 #weld *{touch-action:none}
-#weld .top,#weld .bot,#weld .hud,#weld button,#weld .pill{pointer-events:auto}
+#weld .top,#weld .bot,#weld .hud,#weld button,#weld .pill,#weld input,#weld label,#arPrompt{pointer-events:auto}
 #weld .top{background:linear-gradient(rgba(0,0,0,.55),transparent)}
 .chip{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:4px 10px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 #weld .top button{background:rgba(0,0,0,.5);padding:0 12px}
@@ -141,10 +144,16 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;margin:0}
 #trigger{position:absolute;right:14px;top:44%;width:110px;height:110px;border-radius:50%;background:radial-gradient(#ff9a3c,#c0500a);border:3px solid #ffd3a8;color:#1a0d02;font:700 20px "Barlow Condensed",sans-serif;touch-action:none}
 #trigger.down{background:radial-gradient(#fff,#9fd8ff);border-color:#fff}
 #arPanel{display:grid;gap:8px}
+#arPrompt{position:absolute;left:12px;right:12px;top:calc(var(--st) + 70px);background:rgba(18,20,23,.9);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px;pointer-events:auto;font-size:15px}
+#arPrompt b{font:700 22px 'Barlow Condensed',sans-serif}
+#viewPanel{position:absolute;left:12px;right:12px;top:calc(var(--st) + 150px);background:rgba(18,20,23,.92);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:6px;pointer-events:auto;font-size:14px}
+#viewPanel label{display:grid;gap:0;color:var(--mute)}
+#viewPanel .seg button{min-height:38px;font-size:14px;padding:0 8px}
+#weld .top{gap:6px}#weld .top button{padding:0 10px;font-size:15px}
 .mini{min-height:36px;font-size:14px;padding:0 10px}
 </style>
 <section class="screen" id="weld">
-  <div class="top"><button id="wBack" aria-label="Back to machine">✕</button><div class="chip" id="jobChip"></div><button id="helmBtn">Helmet</button><button id="wMach">Machine</button></div>
+  <div class="top"><button id="wBack" aria-label="Back to machine">✕</button><div class="chip" id="jobChip"></div><button id="helmBtn">Helmet</button><button id="viewBtn">View</button><button id="wMach">Machine</button></div>
   <div class="hud" id="hud">
     <div id="pHud">
       <div class="meter"><i class="m1"></i><i class="m2"></i><i class="m3"></i><b class="needle" id="needle"></b></div>
@@ -154,6 +163,13 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;margin:0}
     </div>
     <div id="tHud" class="readout"></div>
   </div>
+  <div id="viewPanel" hidden>
+    <div class="seg" id="segView"></div>
+    <label>Height above plate <b id="oEl"></b><input type="range" id="kEl" min="12" max="88" step="1" aria-label="View height angle"></label>
+    <label>Side angle <b id="oAz"></b><input type="range" id="kAz" min="-75" max="75" step="1" aria-label="View side angle"></label>
+    <label>Distance <b id="oDi"></b><input type="range" id="kDi" min="0.5" max="1.8" step="0.05" aria-label="View distance"></label>
+  </div>
+  <div id="arPrompt" hidden><b>Find a surface</b><span>Point the camera at a table or the floor. The blue outline shows where the plate will sit. Move the phone until it's where you want it.</span><button class="go" id="arPlace">Place plate here</button><span class="muted">Outline too big or small? Tap More and set Phone height.</span></div>
   <button id="trigger" hidden>HOLD<br>TO WELD</button>
   <div class="bot">
     <div class="pill" id="ctlHelp"></div>
