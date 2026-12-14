@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Bead Run</title>
+<meta name="claude:search" content="Bead Run is a 3D MIG welding simulator and trainer for phones. Weld a virtual steel, stainless or aluminum coupon with your thumb, by tilting the phone, or with a pen tracked by the camera over a virtual plate on your table, after setting voltage, wire speed, gas and stickout. It renders a glowing puddle, sparks, heat tint, burn-through, undercut, cold lap and porosity, then grades the weld with a cross-section. Practice mode gives the chart settings; test mode hides them.">
+<meta name="theme-color" content="#121417">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bead Run">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#121417;--panel:#1b1e22;--panel2:#23272c;--line:#2e3339;--ink:#ece9e2;--mute:#9aa1a8;--hot:#ff7a1a;--arc:#9fd8ff;--ok:#4fd18b;--bad:#ff5a4e;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+h1,h2,h3,.big,.disp{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:600;cursor:pointer}
+button.go{background:var(--hot);border-color:var(--hot);color:#1a0d02}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--arc);outline-offset:2px}
+select{min-height:44px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
+input[type=range]{width:100%;accent-color:var(--hot);height:32px;margin:0}
+.screen{position:fixed;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;padding:calc(var(--st) + 14px) 16px calc(var(--sb) + 24px)}
+.wrap{max-width:640px;margin:0 auto;display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
+.card h3{font-size:20px}
+.lab{font-size:14px;color:var(--mute);margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;padding:0 12px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--mute);font-size:14px;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="gl" style="position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none"></canvas>
+<div id="lens" style="position:fixed;inset:0;pointer-events:none;background:#1e7a3c;mix-blend-mode:multiply;opacity:0;transition:opacity .08s"></div>
+
+<style>
+#home .scroll{background:radial-gradient(120% 60% at 50% -10%,#3a2514 0%,var(--bg) 60%)}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding-top:6px}
+.hero h1{font-size:46px}.hero h1 span{color:var(--hot)}
+.spark{width:84px;height:84px;flex:none}
+.recent{display:grid;gap:6px}
+.recent div{display:flex;justify-content:space-between;gap:8px;font-size:14px;border-top:1px solid var(--line);padding-top:6px}
+.recent b{color:var(--hot)}
+</style>
+<section class="screen on" id="home"><div class="scroll"><div class="wrap">
+  <div class="hero"><div><h1>Bead <span>Run</span></h1><p class="muted">MIG welding trainer</p></div>
+    <svg class="spark" viewBox="0 0 84 84" aria-hidden="true"><defs><radialGradient id="ga"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#cfe8ff"/><stop offset="1" stop-color="#6aa6ff" stop-opacity="0"/></radialGradient></defs><rect x="4" y="54" width="76" height="14" rx="3" fill="#565c63"/><path d="M8 54q34-8 68 0" stroke="#aeb4ba" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="58" cy="50" r="26" fill="url(#ga)"/><g stroke="#ffb35c" stroke-width="2" stroke-linecap="round"><path d="M58 50l18-20M58 50l22-6M58 50l-4-26M58 50l12-26M58 50l24 8"/></g></svg></div>
+  <div class="card"><h3>Mode</h3>
+    <div class="seg" id="segMode"><button data-v="practice">Practice</button><button data-v="test">Test</button></div>
+    <p class="muted" id="modeNote"></p></div>
+  <div class="card"><h3>Control</h3>
+    <div class="seg" id="segCtl"><button data-v="thumb">Thumb</button><button data-v="tilt">Tilt</button><button data-v="camera">Camera + pen</button></div>
+    <p class="muted" id="ctlNote"></p></div>
+  <div class="card"><h3>The job</h3>
+    <p class="lab">Metal</p><div class="seg" id="segMetal"></div>
+    <p class="lab">Thickness</p><select id="selThick" aria-label="Thickness"></select>
+    <p class="lab">Joint</p><div class="seg" id="segJoint"></div>
+    <p class="lab">Position</p><div class="seg" id="segPos"></div>
+  </div>
+  <button class="go" id="toMachine">Set up the machine</button>
+  <div class="card" id="recentCard" hidden><h3>Recent welds</h3><div class="recent" id="recent"></div></div>
+  <p class="muted">Camera + pen needs the printable marker: <a href="marker.html" style="color:var(--arc)">open marker page</a>.</p>
+</div></div></section>
+
+<style>
+.top{display:flex;align-items:center;gap:8px;padding:calc(var(--st) + 8px) 12px 8px}
+.top h2{font-size:26px;flex:1}
+.face{background:linear-gradient(#2a2e33,#1d2024);border:1px solid #3a4047;border-radius:18px;padding:14px;display:grid;gap:12px}
+.dials{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dial{background:#0b0d0c;border:1px solid #333;border-radius:10px;padding:8px 10px}
+.dial .disp{font-size:44px;color:#ff9a3c;text-shadow:0 0 12px rgba(255,140,40,.45);font-variant-numeric:tabular-nums}
+.dial small{display:block;color:#8a8f94;font-size:12px;letter-spacing:.02em}
+.knob{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}
+.knob button{padding:0;font-size:22px}
+.chart{border-left:3px solid var(--arc)}
+.chart dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:15px}
+.chart dt{color:var(--mute)}.chart dd{margin:0;font-weight:600}
+.testbar{border-left:3px solid var(--hot)}
+.ref{color:var(--arc);font-size:13px;font-weight:600}
+</style>
+<section class="screen" id="machine">
+  <div class="top"><button id="mBack" aria-label="Back">←</button><h2>Machine</h2><button id="autoSet">Auto-set</button></div>
+  <div class="scroll" style="padding-top:4px"><div class="wrap">
+    <div class="face">
+      <div class="dials">
+        <div class="dial"><small>VOLTS</small><div class="disp" id="dV">18.5</div></div>
+        <div class="dial"><small>WIRE IPM</small><div class="disp" id="dW">280</div></div>
+      </div>
+      <div><p class="lab">Voltage <span class="ref" id="rV"></span></p><div class="knob"><button data-k="volts" data-d="-0.5" aria-label="Lower voltage">−</button><input type="range" id="kV" min="12" max="30" step="0.5" aria-label="Voltage"><button data-k="volts" data-d="0.5" aria-label="Raise voltage">+</button></div></div>
+      <div><p class="lab">Wire feed speed <span class="ref" id="rW"></span></p><div class="knob"><button data-k="wfs" data-d="-5" aria-label="Lower wire speed">−</button><input type="range" id="kW" min="50" max="700" step="5" aria-label="Wire feed speed"><button data-k="wfs" data-d="5" aria-label="Raise wire speed">+</button></div></div>
+    </div>
+    <div class="card">
+      <p class="lab">Wire diameter <span class="ref" id="rWire"></span></p><div class="seg" id="segWire"></div>
+      <p class="lab">Shielding gas <span class="ref" id="rGas"></span></p><select id="selGas" aria-label="Shielding gas"></select>
+      <p class="lab">Gas flow: <b id="oFlow"></b> CFH <span class="ref" id="rFlow"></span></p><input type="range" id="kFlow" min="0" max="60" step="1" aria-label="Gas flow">
+      <p class="lab">Stickout (CTWD): <b id="oCtwd"></b> <span class="ref" id="rCtwd"></span></p><input type="range" id="kCtwd" min="5" max="25" step="1" aria-label="Stickout">
+      <p class="lab">Polarity <span class="ref" id="rPol"></span></p><div class="seg" id="segPol"><button data-v="DCEP">DCEP (gun +)</button><button data-v="DCEN">DCEN (gun −)</button></div>
+    </div>
+    <div class="card"><h3>Torch and technique</h3>
+      <p class="lab">Welding hand</p><div class="seg" id="segHand"><button data-v="right">Right-handed</button><button data-v="left">Left-handed</button></div>
+      <p class="lab">Start from <span class="ref" id="rDir"></span></p><div class="seg" id="segDir"><button data-v="ltr">Left end → right</button><button data-v="rtl">Right end → left</button></div>
+      <p class="lab">Work angle: <b id="oWork"></b> <span class="ref" id="rWork"></span></p><input type="range" id="kWork" min="15" max="90" step="1" aria-label="Work angle">
+      <p class="muted" id="workNote"></p>
+      <p class="lab">Travel angle: <b id="oTravel"></b> <span class="ref" id="rTravel"></span></p><input type="range" id="kTravel" min="-35" max="35" step="1" aria-label="Travel angle, drag to push">
+      <div class="row muted" style="justify-content:space-between;margin-top:-6px"><span>← Drag (pull)</span><span>Push →</span></div>
+    </div>
+    <div class="card chart" id="chartCard"><h3>Chart for this job</h3><dl id="chartDl"></dl></div>
+    <div class="card testbar" id="testCard"><h3>Test mode</h3><p class="muted">No chart and no coaching. Set the machine the way you would at a test booth. Your setup is graded with the weld.</p></div>
+    <button class="go" id="strike">Strike an arc</button>
+  </div></div>
+</section>
+
+<style>
+#weld{pointer-events:none}
+#weld .top,#weld .bot,#weld .hud,#weld button,#weld .pill{pointer-events:auto}
+#weld .top{background:linear-gradient(rgba(0,0,0,.55),transparent)}
+.chip{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:4px 10px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+#weld .top button{background:rgba(0,0,0,.5);padding:0 12px}
+.hud{position:absolute;left:12px;right:12px;top:calc(var(--st) + 64px);display:grid;gap:6px;pointer-events:none!important}
+.meter{position:relative;height:10px;display:flex;border-radius:5px;overflow:hidden}
+.meter i{height:100%}.m1{width:28%;background:#7a3e10}.m2{width:36%;background:#1f6a40}.m3{width:36%;background:#6b1f1a}
+.needle{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;background:#fff;border-radius:2px;left:0;transition:left .12s}
+.hudrow{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;text-shadow:0 1px 3px #000}
+.hint{font:700 20px "Barlow Condensed",sans-serif;text-shadow:0 1px 4px #000;min-height:24px}
+.readout{font:700 22px "Barlow Condensed",sans-serif;color:#ff9a3c;text-shadow:0 0 10px rgba(255,140,40,.5),0 1px 3px #000}
+.bot{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(var(--sb) + 12px);display:grid;gap:8px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.bot .row button{flex:1;background:rgba(20,22,25,.8)}
+.pill{background:rgba(0,0,0,.65);border-radius:12px;padding:6px 10px;font-size:14px}
+#trigger{position:absolute;right:14px;top:44%;width:110px;height:110px;border-radius:50%;background:radial-gradient(#ff9a3c,#c0500a);border:3px solid #ffd3a8;color:#1a0d02;font:700 20px "Barlow Condensed",sans-serif;touch-action:none}
+#trigger.down{background:radial-gradient(#fff,#9fd8ff);border-color:#fff}
+#arPanel{display:grid;gap:8px}
+.mini{min-height:36px;font-size:14px;padding:0 10px}
+</style>
+<section class="screen" id="weld">
+  <div class="top"><button id="wBack" aria-label="Back to machine">✕</button><div class="chip" id="jobChip"></div><button id="helmBtn">Helmet</button><button id="wMach">Machine</button></div>
+  <div class="hud" id="hud">
+    <div id="pHud">
+      <div class="meter"><i class="m1"></i><i class="m2"></i><i class="m3"></i><b class="needle" id="needle"></b></div>
+      <div class="hudrow"><span>Slow</span><span id="spd">Travel —</span><span>Fast</span></div>
+      <div class="hudrow"><span id="pud">Puddle —</span><span id="pen">Penetration —</span></div>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div id="tHud" class="readout"></div>
+  </div>
+  <button id="trigger" hidden>HOLD<br>TO WELD</button>
+  <div class="bot">
+    <div class="pill" id="ctlHelp"></div>
+    <div id="arPanel" hidden>
+      <div class="row"><button class="mini" id="arTeach">Teach pen color</button><button class="mini" id="arRe">Re-place plate</button><button class="mini" id="arManual">No marker</button></div>
+      <div class="row"><label class="muted" style="flex:1">Marker <b id="oMk"></b> mm<input type="range" id="kMk" min="20" max="200" step="1" aria-label="Marker size in millimeters"></label><label class="muted" style="flex:1">Lens <b id="oFov"></b><input type="range" id="kFov" min="0.5" max="1.3" step="0.01" aria-label="Lens zoom"></label></div>
+    </div>
+    <div class="row"><button id="tiltRe" hidden>Re-center tilt</button><button id="restart">New plate</button><button class="go" id="inspect">Inspect weld</button></div>
+  </div>
+</section>
+
+<style>
+body.res #gl{height:40dvh!important}
+#results{top:40dvh;background:var(--bg);border-top:1px solid var(--line);border-radius:18px 18px 0 0}
+#results .scroll{padding-top:14px}
+.score{display:flex;gap:14px;align-items:center}
+.score .big{font-size:72px;color:var(--hot)}
+.score h2{font-size:28px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.2em;gap:10px;align-items:center;font-size:15px}
+.bar i{height:10px;background:#2a2e33;border-radius:5px;overflow:hidden}.bar b{display:block;height:100%;background:var(--hot)}
+.bar em{font-style:normal;text-align:right;font-weight:600}
+.defs{display:grid;gap:6px}
+.defs button{text-align:left;display:flex;justify-content:space-between;background:var(--panel2)}
+.defs button span{color:var(--mute);font-weight:500}
+#xs{width:100%;height:200px;border-radius:10px;background:#0c0d0e;display:block}
+.tip{border-left:3px solid var(--arc);padding:6px 10px;background:var(--panel2);border-radius:6px;margin:0;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}
+td.ok{color:var(--ok)}td.no{color:var(--bad)}
+.hand{position:fixed;top:calc(var(--st) + 10px);left:12px;z-index:3}
+</style>
+<section class="screen" id="results"><div class="scroll"><div class="wrap">
+  <div class="score"><div class="big" id="rScore">0</div><div><h2 id="rGrade"></h2><p class="muted" id="rMeta"></p></div></div>
+  <div class="card"><h3>Breakdown</h3><div id="rBars" style="display:grid;gap:8px"></div></div>
+  <div class="card"><h3>What to fix</h3><div id="rTips" style="display:grid;gap:8px"></div></div>
+  <div class="card"><h3>Defects</h3><p class="muted">Tap one to find it on the plate.</p><div class="defs" id="rDefs"></div></div>
+  <div class="card"><h3>Cut and etch</h3><p class="muted">Slide along the weld to see the cross-section.</p><canvas id="xs"></canvas><input type="range" id="kX" min="8" max="112" step="1" value="60" aria-label="Cross-section position"><p class="muted" id="xsNote"></p></div>
+  <div class="card"><h3 id="setupH">Machine setup</h3><table id="rSetup"></table><p class="muted" id="rRec"></p></div>
+  <div class="row"><button id="again" class="go" style="flex:1">Weld again</button><button id="newJob" style="flex:1">Change job</button></div>
+</div></div></section>
+<button class="hand" id="resBack" hidden aria-label="Back to welding">← Weld</button>
+
+<div id="toast" role="status" style="position:fixed;left:16px;right:16px;bottom:calc(var(--sb) + 90px);background:#2a2e33;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:none;z-index:9"></div>
+<script src="aruco-bundle.js"></script>
+<script type="module" src="app.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}</script>
+</body></html>
